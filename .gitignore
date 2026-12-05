@@ -1,3 +1,4 @@
 *_dir
 .trivycache
 .DS_Store
+.env
