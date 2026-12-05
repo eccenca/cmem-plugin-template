@@ -5,9 +5,8 @@ same change - a package emptied beforehand fails `task check` on deptry and on
 the coverage badge.
 """
 
-import datetime
+import datetime as dt
 from collections.abc import Sequence
-from datetime import date
 
 from cmem_plugin_base.dataintegration.description import (
     Plugin,
@@ -65,8 +64,8 @@ class Lifetime(TransformPlugin):
 
     def _calculate_age(self, value: str) -> int:
         """Calculate age in years"""
-        today = date.today()  # noqa: DTZ011
-        born = datetime.datetime.strptime(value, self.DATE_FORMAT).date()  # noqa: DTZ007
+        today = dt.date.today()  # noqa: DTZ011
+        born = dt.datetime.strptime(value, self.DATE_FORMAT).date()  # noqa: DTZ007
         try:
             birthday = born.replace(year=today.year)
 
