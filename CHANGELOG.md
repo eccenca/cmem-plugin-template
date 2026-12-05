@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - update dependencies esp. trivy (0.77.0.1) and ruff (0.17.6)
   - ruff 0.17 makes `dt` the conventional alias for `datetime`, so a plain `import datetime` now fails `ICN001` - import it as `import datetime as dt` and adjust the uses
   - it also stabilises `TID254`, `TID255` and `RUF071`, which `select = ["ALL"]` turns on, and no longer counts a trailing pragma comment towards the line length, which can reformat imports
+- github: update actions in generated workflows
+  - setup-uv v10.4.0
 - gitlab: use the `eccenca-python:v3.13.18-1` image, which carries the Python 3.13.18 Corporate Memory runs
 
 ## [10.0.2] 2026-11-26
