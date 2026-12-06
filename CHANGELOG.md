@@ -7,7 +7,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ## [Unreleased]
 
-TODO: add at least one Added, Changed, Deprecated, Removed, Fixed or Security section
+### Changed
+
+- gitlab: generated pipelines check out submodules in every job (`GIT_SUBMODULE_STRATEGY: recursive`, set globally)
+  - unconditional on purpose: a no-op for the projects that have no submodules, and a job that does not want the checkout can override it
 
 ## [10.1.0] 2026-12-05
 

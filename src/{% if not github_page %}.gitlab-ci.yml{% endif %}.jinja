@@ -20,6 +20,13 @@ variables:
   UV_CACHE_DIR: .uv-cache
   # jobs fail instead of silently re-resolving when uv.lock is out of date
   UV_LOCKED: "1"
+  # global, because a submodule a project vendors build assets from has to be
+  # checked out for EVERY job, not only the one that obviously uses it: a
+  # TaskfileCustom.yaml that includes a Taskfile from the submodule makes every
+  # `task` invocation depend on it, so `task check:ruff` fails with
+  # `No Taskfile found` without the checkout. A no-op for the projects that
+  # have no submodules; override it per job where a checkout is unwanted.
+  GIT_SUBMODULE_STRATEGY: recursive
 
 stages:
   - test
