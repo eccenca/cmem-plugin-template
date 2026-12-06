@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](https://semver.org/)
 
+## [10.2.1] 2026-12-06
+
+### Fixed
+
+- `pytest` collects from `tests/` only (`testpaths` in `pyproject.toml`)
+  - without it pytest walks the whole project, and a directory symlink pointing at one of its own ancestors makes that walk never end - a vendored git submodule can carry one without the project noticing. A generated project that adopted [docker-includes](https://gitlab.eccenca.com/devops/docker-includes) as `includes/` hit this: the `pytest` job ran into the one hour timeout and printed nothing past the session header, and the jobs that needed it were skipped
+
 ## [10.2.0] 2026-12-06
 
 ### Changed

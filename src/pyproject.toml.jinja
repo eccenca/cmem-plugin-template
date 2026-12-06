@@ -71,12 +71,18 @@ cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true 
 warn_return_any = true
 ignore_missing_imports = true
 
-# Deliberately empty. pytest walks upward until a file *loads* a configuration,
-# and only the presence of this table makes pyproject.toml one - without it the
-# walk carries on into the parent directories, where any pytest.ini, tox.ini or
-# setup.cfg, even an empty one, would set this project's rootdir and could push
-# its own addopts into this test suite. Do not tidy it away.
+# Keep this table even if it is ever emptied again. pytest walks upward until a
+# file *loads* a configuration, and only the presence of this table makes
+# pyproject.toml one - without it the walk carries on into the parent
+# directories, where any pytest.ini, tox.ini or setup.cfg, even an empty one,
+# would set this project's rootdir and could push its own addopts into this
+# test suite.
 [tool.pytest.ini_options]
+# Collect from tests/ only. Without it pytest walks the whole project, which
+# costs time on a large checkout and hangs outright on a directory symlink that
+# points at one of its own ancestors - a vendored git submodule can contain one
+# without the project ever noticing.
+testpaths = ["tests"]
 
 [tool.coverage.report]
 exclude_also = [
