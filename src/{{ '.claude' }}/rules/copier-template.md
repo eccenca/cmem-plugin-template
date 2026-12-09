@@ -75,5 +75,10 @@ entry under `## [Unreleased]` in the matching `### Added`, `### Changed`,
 `### Fixed` or `### Removed` section. The trigger is whether a user would
 notice, not whether behaviour changed.
 
+Entries may nest: a detail or a consequence goes as a sub-bullet under the entry
+it belongs to, not beside it as a sibling - which is what keeps one task's
+limits from reading as though they applied to the next one. The `###` headings
+stay section headings; do not add one per feature.
+
 Do not cite an issue or Jira ticket. The people reading this file cannot open
 them, so the entry has to stand on its own.
