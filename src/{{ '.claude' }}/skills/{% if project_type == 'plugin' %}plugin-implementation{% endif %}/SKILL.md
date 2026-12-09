@@ -385,6 +385,34 @@ context.report.update(
   the work is finished shows a user nothing while the task is running, which is
   exactly when they are looking.
 
+## Tolerating unusable input
+
+A task whose documentation says it skips unusable input rather than aborting has
+made a promise to its users, and the house shape for keeping it is a
+`try`/`except ValueError` that reports a warning and carries on. The promise
+quietly does not hold, because parsing, decoding and network libraries raise
+well outside that set:
+
+- `bytes.decode()` raises `LookupError` for a charset name no codec implements,
+  and `errors="replace"` does not save it - the codec itself was never found.
+  Documents declaring such a charset are real, not hypothetical.
+- XPath and comparable APIs raise `TypeError` when handed the wrong kind of
+  thing, a string where an element was expected. That is a user's configuration
+  mistake, not a programming error, so it has to be tolerated like one.
+- `UnicodeEncodeError` surfaces from IDNA encoding of a host whose label is too
+  long. It *is* a `ValueError` subclass, so whether it is caught depends on
+  which handler the call happens to sit inside - caught in one place and not in
+  another, for no reason visible at either.
+
+Each one turns a single bad record, page or document into a failed run, after
+the documentation told the user it would be a warning. They are hard to find by
+reading, because the handler looks careful and the code around it is correct.
+
+Check what the libraries a task calls actually raise instead of assuming
+`ValueError`, and write a test for each failure mode the documentation claims to
+tolerate. Every one of those claims is a sentence that is otherwise free to be
+false.
+
 ## The constructor decides the form, not the decorator list
 
 The `parameters=[...]` list in `@Plugin` reads as the order a user sees on the
