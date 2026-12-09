@@ -32,6 +32,11 @@ which fetches a real OAuth token on construction. Any test that constructs one
 is an integration test and must carry `@needs_cmem`, even when the plugin
 itself never calls out. The same is true of `TestPluginContext`.
 
+Pick the one the method under test is actually given: `execute()` takes an
+`ExecutionContext`, a `PluginAction` method takes a `PluginContext`. An action
+exercised with an execution-shaped stub passes a test that proves nothing,
+because the stub carries a `task` the real call never has.
+
 A test that needs anything *else* - a third party API, a scratch instance to
 run integration tests against - declares its own environment variables, named
 `TESTING_<SERVICE>_<THING>`, and gates on them the same way:

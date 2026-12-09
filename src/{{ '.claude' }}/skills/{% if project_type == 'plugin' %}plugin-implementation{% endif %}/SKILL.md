@@ -46,6 +46,38 @@ use `setup_cmempy_user_access()`. Plenty of existing plugins still call it -
 that is legacy, not a pattern to copy. `cmem-plugin-base` continues to depend
 on `cmem-cmempy` transitively, which does not make it available for new code.
 
+## Not every method receives an `ExecutionContext`
+
+`execute()` is handed an `ExecutionContext`; a `PluginAction` method is handed a
+`PluginContext`. These are different classes, and the project id sits in a
+different place in each - behind a call on one, as a plain attribute on the
+other:
+
+```python
+def execute(self, inputs: Sequence[Entities], context: ExecutionContext) -> Entities | None:
+    project = context.task.project_id()   # ExecutionContext: through .task, a call
+
+def check(self, context: PluginContext) -> str:
+    project = context.project_id          # PluginContext: an attribute
+```
+
+`PluginContext` has no `task` at all, so reading the project id the `execute()`
+way inside an action fails with
+
+```text
+'PluginContext' object has no attribute 'task'
+```
+
+which names neither the action nor the context it should have used. What makes
+it expensive is a helper both paths call - "copy a project file into a temp
+dir", "look up a resource" - which assumes whichever shape it was written for
+and breaks the first time it is reused. Give such a helper the project id as an
+argument rather than the context.
+
+Nothing local catches this. `task check` stays green, discovery succeeds and the
+descriptors list the action correctly; the failure arrives when somebody presses
+the button on a deployment.
+
 ## The plugin identifier
 
 Set `plugin_id` explicitly on every `@Plugin`:

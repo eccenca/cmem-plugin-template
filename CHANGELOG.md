@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 - github: update actions in generated workflows
   - setup-uv v10.4.2
+- plugin: the implementation skill distinguishes the two context types a plugin is handed - `execute()` gets an `ExecutionContext` and reads the project id through `context.task.project_id()`, a `PluginAction` method gets a `PluginContext` and reads it as `context.project_id` - and the testing skill says to stub the one the method under test is given
 
 ## [10.2.1] 2026-12-06
 
