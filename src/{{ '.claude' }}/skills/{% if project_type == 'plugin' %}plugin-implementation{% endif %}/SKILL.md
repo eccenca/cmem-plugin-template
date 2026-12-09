@@ -167,6 +167,25 @@ and an opaque tile reads as a coloured block among them.
 `cmem-plugin-parameters` and `cmem-plugin-pyshacl` are the icons to copy the
 shape of.
 
+## Categories
+
+`categories` decides which group of the mapping editor offers an operator, and
+it does so **only for rule operators**. `Categories` says as much itself:
+
+> At the moment, in the UI, categories are only utilized for rule operators,
+> such as transform plugins.
+
+Declare `categories` on a `TransformPlugin`, picking the group its neighbours
+are already in: an operator shipped without one lands in the catch-all group
+rather than beside the operators doing comparable work, which makes it harder to
+find and is permanent as far as its users are concerned. A `WorkflowPlugin`
+gains nothing from one today - it shows as `Uncategorized` whatever it declares
+- so do not add decoration that changes nothing.
+
+Like the icon, this is metadata nothing local checks. Discovery succeeds, the
+descriptors are fine, the suite is green; it is visible only after installing
+into a workspace and looking at the palette.
+
 ## Declaring ports
 
 Say what the task accepts and produces; do not leave it implicit.
