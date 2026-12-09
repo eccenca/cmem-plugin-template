@@ -85,6 +85,78 @@ of strings. No context, no credentials, so cover the awkward cases here: empty
 input, several inputs at once, and the boundaries the implementation actually
 computes.
 
+## Testing a task that speaks HTTP
+
+A task making HTTP requests has behaviour only a server can produce: redirects
+and what they do to a credential, status codes, content types, a charset in a
+header disagreeing with the document, `robots.txt`, a body past a configured
+bound.
+
+Both obvious approaches are poor. Mocking the HTTP client tests the mock, and
+cannot show what happens to a header across a redirect at all. Pointing the
+tests at a real site makes the suite depend on somebody else's uptime and
+content.
+
+Serve a fixture site from the test process instead. It stays offline, it is
+deterministic, and failure cases that are hard to find in the wild are two lines
+to produce:
+
+```python
+import http.server
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # noqa: N802
+        """Serve the few shapes the tests need."""
+        if self.path == "/moved":
+            self.send_response(302)
+            self.send_header("Location", "/plain")
+            self.end_headers()
+            return
+        body, status, ctype = {
+            "/plain": (b"hello", 200, "text/plain; charset=utf-8"),
+            "/latin1": ("caf\xe9".encode("latin-1"), 200, "text/html; charset=iso-8859-1"),
+        }.get(self.path, (b"nope", 404, "text/plain"))
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args: object) -> None:
+        """Keep pytest output clean."""
+
+
+@contextmanager
+def fixture_site() -> Iterator[str]:
+    """Serve the fixture site on a free port and yield its base URL."""
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+```
+
+- **Bind port 0** and read `server.server_port` back. A hard-coded port turns
+  into a flake the first time two suites run at once or a runner already has
+  something listening.
+- `shutdown()` *and* `server_close()`, in a `finally`. Leaving the socket open
+  leaks it into the rest of the session.
+- The `# noqa: N802` is the settled framework-name case the lint rules describe,
+  like `PLR0913` on a plugin constructor: `do_GET` is the name
+  `BaseHTTPRequestHandler` dispatches to, so it is not the author's to change.
+
+A test against a real third-party service - if one is wanted at all - belongs
+behind its own `TESTING_*` variable, and tests the integration rather than the
+behaviour.
+
 ## Test assets in a deployment
 
 A test that needs a project, dataset or graph creates it in a fixture, yields,

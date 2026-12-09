@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 - github: update actions in generated workflows
   - setup-uv v10.4.2
+- plugin: the testing skill recommends serving a fixture site from the test process for a task that speaks HTTP, with a handler and a context manager to copy, and says a live third-party test belongs behind its own `TESTING_*` variable
 - plugin: the testing skill closes by saying what `task check` does not cover - loading into DataIntegration, rendering parameters, negotiating ports, two tasks wired together - and asks for an install and a connected run before a release
 - plugin: the implementation skill warns that catching `ValueError` is narrower than the tolerance a task usually documents, naming `LookupError`, `TypeError` and the `ValueError` subclasses that parsing and network libraries raise in practice
 - plugin: the implementation skill says that `categories` reaches the user interface only for rule operators, so a `TransformPlugin` should declare one and a `WorkflowPlugin` gains nothing from it
