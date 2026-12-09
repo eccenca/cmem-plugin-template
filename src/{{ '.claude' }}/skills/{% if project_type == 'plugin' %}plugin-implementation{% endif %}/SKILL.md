@@ -290,6 +290,38 @@ tasks directly in Python, where the consumer does receive the producer's schema
 and lookup by name works. The shape worth a test is a one-path schema over
 several values.
 
+## Reading a file entity
+
+`cmem_plugin_base.dataintegration.typed_entities.file` decides a file's encoding
+for you, and it knows exactly one. `_prepare_stream_for_processing`
+decompresses gzip when the magic bytes are there, reads a 1024 byte sample, and
+wraps the whole stream in `io.TextIOWrapper(encoding="utf-8")` if that sample
+decodes. `text_stream()` yields that wrapper; `bytes_stream()` re-encodes it
+back to UTF-8 bytes.
+
+A file that is not UTF-8 therefore fails in one of two ways, decided by where
+its first non-ASCII byte happens to sit:
+
+- **inside the first 1024 bytes** - the sample does not decode, the content is
+  treated as binary, and `text_stream()` raises `UnicodeDecodeError`
+- **after them** - the sample decodes, the rest is decoded wrongly and in
+  silence, and `bytes_stream()` hands a parser UTF-8 bytes that still carry the
+  document's own, contradictory, charset declaration
+
+Legacy encodings are not exotic in the material these tasks read: exports from
+older systems, intranet pages, CSV from a desktop tool.
+
+Where the encoding is the document's to declare, read with `read_stream()`,
+which yields the bytes as they are, and let the parser work it out. Note what
+that bypasses, though: gzip decompression lives in the helper you just stepped
+around, so a task reading raw bytes has to recognise the gzip magic bytes
+(`\x1f\x8b`) itself. Skipping that works until the first compressed input
+arrives.
+
+Test with at least one fixture that is not UTF-8. Fixtures are usually all UTF-8
+because they were written in an editor that defaults to it, which is precisely
+why this survives a green suite.
+
 ## Honouring cancellation
 
 A long-running task must stop when the user cancels the workflow. Check the
