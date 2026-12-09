@@ -16,16 +16,18 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 - github: update actions in generated workflows
   - setup-uv v10.4.2
-- plugin: the testing skill says `@needs_cmem` is forced by the test contexts rather than by the task, and names two limits of the shipped helpers - a `ReportContext` that discards its updates and a workflow context with no status
-- the shipped changelog rule says that entries may nest, so a detail or a consequence sits under its entry instead of beside it
-- plugin: the testing skill recommends serving a fixture site from the test process for a task that speaks HTTP, with a handler and a context manager to copy, and says a live third-party test belongs behind its own `TESTING_*` variable
-- plugin: the testing skill closes by saying what `task check` does not cover - loading into DataIntegration, rendering parameters, negotiating ports, two tasks wired together - and asks for an install and a connected run before a release
-- plugin: the implementation skill warns that catching `ValueError` is narrower than the tolerance a task usually documents, naming `LookupError`, `TypeError` and the `ValueError` subclasses that parsing and network libraries raise in practice
-- plugin: the implementation skill says that `categories` reaches the user interface only for rule operators, so a `TransformPlugin` should declare one and a `WorkflowPlugin` gains nothing from it
-- plugin: the implementation skill warns that a `default_value` is stored in the task at creation rather than evaluated per run, so a value that must follow the installation is resolved in `execute()` from an empty default
-- plugin: the implementation skill covers reading a file entity: `text_stream()` and `bytes_stream()` are UTF-8 by construction and fail in two different ways for a file that is not, `read_stream()` is the escape, and gzip handling lives in the helper it bypasses
-- plugin: the implementation skill says what a connected task receives - the schema its own port declares, carrying the producer's values in the producer's order, so the first value is the contract and a name lookup has to tolerate not matching
-- plugin: the implementation skill distinguishes the two context types a plugin is handed - `execute()` gets an `ExecutionContext` and reads the project id through `context.task.project_id()`, a `PluginAction` method gets a `PluginContext` and reads it as `context.project_id` - and the testing skill says to stub the one the method under test is given
+- the shipped changelog rule says that entries may nest, so a detail or a consequence sits under the entry it belongs to instead of beside it
+- plugin: the implementation skill covers more of what no local check can see
+  - `execute()` is handed an `ExecutionContext` and reads the project id through `context.task.project_id()`, while a `PluginAction` method is handed a `PluginContext` and reads it as `context.project_id`
+  - a connected task receives the schema its own port declares, carrying the producer's values in the producer's order, so the first value is the contract and a lookup by name has to tolerate not matching
+  - `text_stream()` and `bytes_stream()` are UTF-8 by construction and fail two different ways for a file that is not; `read_stream()` is the escape, and the gzip handling lives in the helper it bypasses
+  - a `default_value` is stored in the task when a user creates it rather than evaluated per run, so a value that must follow the installation is resolved in `execute()` from an empty default
+  - `categories` reaches the user interface only for rule operators, so a `TransformPlugin` should declare one and a `WorkflowPlugin` gains nothing from one
+  - catching `ValueError` is narrower than the tolerance a task usually documents, since `LookupError`, `TypeError` and `ValueError` subclasses all turn up in practice
+- plugin: the testing skill covers what the suite does not reach
+  - a task that speaks HTTP is tested against a fixture site served from the test process, with a live third-party test behind its own `TESTING_*` variable
+  - `@needs_cmem` is forced by the test contexts rather than by the task, `ReportContext.update()` discards what it is given and the workflow context has no status, so a project that asserts either writes its own stub
+  - a closing section on what `task check` leaves out - loading into DataIntegration, rendering parameters, negotiating ports, two tasks wired together - and the ask to install and run them connected before a release
 
 ## [10.2.1] 2026-12-06
 
