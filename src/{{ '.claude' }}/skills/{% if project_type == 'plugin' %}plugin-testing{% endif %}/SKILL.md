@@ -122,6 +122,28 @@ blast radius is every other suite and every person using it, not the handful of
 assets being undone. It is also slow: replacing such a snapshot with targeted
 deletion took one suite from about 127 seconds to 22.
 
+## A green suite is not a working plugin
+
+`task check` verifies a package in isolation. It says nothing about whether
+DataIntegration can load it, whether its parameters render, whether its ports
+negotiate, or whether two of its tasks work once wired together - and a whole
+class of defect lives exactly there:
+
+- metadata no local check reads: a missing icon, or a transform operator with no
+  category, which files it in the catch-all group of the mapping editor instead
+  of beside its neighbours
+- a `default_value` computed while the module is imported, frozen into every
+  task created from it and visible only after an upgrade
+- the handover between two tasks, where a consumer receives its own declared
+  schema carrying the producer's values - a workflow that produces nothing while
+  every unit test passes and the same two tasks composed directly in Python give
+  the right answer
+
+Before a release, install the package into a deployment and look at the task in
+the editor. Where a package ships tasks meant to connect, run them connected at
+least once. Neither can be automated from here and neither takes long, which is
+the whole argument for doing them.
+
 ## Finishing
 
 Run `task check:pytest` before finishing, and `task check` before considering
