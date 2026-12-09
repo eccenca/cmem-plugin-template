@@ -16,7 +16,10 @@ Add project specific build steps to `TaskfileCustom.yaml` instead - note the
 `.yaml` spelling, since only that one is included. A GitLab pipeline takes
 project specific jobs from `.gitlab-ci-custom.yml` the same way, included when
 that file exists; it can add to a templated job but not redefine one, and
-`.github/workflows/` has no equivalent hook. Project specific agent
+`.github/workflows/` has no equivalent hook. `TaskfileCustom.yaml` cannot add a
+dependency to a templated task either - to run something first, set
+`BEFORE_BUILD_TASKS`, `BEFORE_CHECK_PYTEST_TASKS` or
+`BEFORE_CHECK_TRIVY_TASKS` in its `vars:` to the task names to run. Project specific agent
 instructions belong in `CLAUDE.md`, which the template never writes and which
 is read alongside these rules. Personal tool permissions belong in
 `.claude/settings.local.json`, which is git-ignored.

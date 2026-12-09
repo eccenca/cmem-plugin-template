@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ## [Unreleased]
 
+### Added
+
+- `BEFORE_BUILD_TASKS`, `BEFORE_CHECK_PYTEST_TASKS` and `BEFORE_CHECK_TRIVY_TASKS` let `TaskfileCustom.yaml` run a project's own tasks before `build`, `check:pytest` and `check:trivy` - the way to fetch a pinned artifact the build or the tests need, which until now meant editing `Taskfile.yaml` and carrying the conflict at every update
+  - the value is spliced into a shell command, so it must name tasks and nothing else
+
 ### Changed
 
 - github: update actions in generated workflows
