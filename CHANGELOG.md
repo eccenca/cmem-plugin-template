@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 - github: update actions in generated workflows
   - setup-uv v10.4.2
+- plugin: the testing skill says `@needs_cmem` is forced by the test contexts rather than by the task, and names two limits of the shipped helpers - a `ReportContext` that discards its updates and a workflow context with no status
 - the shipped changelog rule says that entries may nest, so a detail or a consequence sits under its entry instead of beside it
 - plugin: the testing skill recommends serving a fixture site from the test process for a task that speaks HTTP, with a handler and a context manager to copy, and says a live third-party test belongs behind its own `TESTING_*` variable
 - plugin: the testing skill closes by saying what `task check` does not cover - loading into DataIntegration, rendering parameters, negotiating ports, two tasks wired together - and asks for an install and a connected run before a release

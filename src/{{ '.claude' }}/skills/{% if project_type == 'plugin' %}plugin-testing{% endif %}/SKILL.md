@@ -37,6 +37,21 @@ Pick the one the method under test is actually given: `execute()` takes an
 exercised with an execution-shaped stub passes a test that proves nothing,
 because the stub carries a `task` the real call never has.
 
+`@needs_cmem` is for a task that genuinely reaches a deployment - not for every
+test that calls `execute()`. Here the marker is forced by the helper rather than
+by the task: `TestUserContext.__init__` fetches an OAuth token, and both test
+contexts construct one. A task that merely transforms the entities handed to it
+is therefore skipped on a machine with no credentials, and its body goes
+untested while the suite still reports success.
+
+Two further limits are worth knowing before writing a test against the shipped
+helpers. `ReportContext.update()` discards what it is given, so `ExecutionReport`
+warnings and counts cannot be asserted; `TestWorkflowContext` adds no `status()`
+of its own, so cancellation cannot be driven. Where a project needs either, the
+answer is a small stub in its own `tests/`, no larger than the assertions
+require - the template ships none, for the reasons in its *Deliberate decisions*
+section.
+
 A test that needs anything *else* - a third party API, a scratch instance to
 run integration tests against - declares its own environment variables, named
 `TESTING_<SERVICE>_<THING>`, and gates on them the same way:
