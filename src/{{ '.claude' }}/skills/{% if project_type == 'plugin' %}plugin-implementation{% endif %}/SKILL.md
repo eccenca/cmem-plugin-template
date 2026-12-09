@@ -265,6 +265,31 @@ assume that a partly connected task keeps each remaining port at its declared
 index; drive the loop from `len(inputs)` or accept only what you can identify
 from the entities themselves.
 
+### What the entities look like on arrival
+
+The port declaration also settles the schema a consumer sees, and that schema is
+its **own**. Wiring two Python tasks together does not hand the downstream task
+the producer's schema: it receives the schema its own input port declares,
+carrying the producer's values in the order the producer built them. A task
+declaring a one-path input port therefore sees one path and as many values as
+the producer emitted, and nothing in the entity can be matched by name.
+
+So the **first value is the contract**. A producer whose schema is richer than
+its consumers - a page with its address and its status, a record with its
+provenance - has to put the path a consumer will ask for first, or everything
+downstream reads the wrong value. Order a producing schema accordingly, and say
+in its `documentation` which path comes first. On the consuming side, look the
+path up by name in the incoming schema *and* fall back to the first value when
+the names do not match the values.
+
+This fails silently. The consumer parses whatever it was handed and reports an
+ordinary, truthful-sounding failure about its own configuration - a selector
+that matched nothing, an empty field, a document that would not parse - and
+nothing points at the handover. Nor can it be reproduced by composing the two
+tasks directly in Python, where the consumer does receive the producer's schema
+and lookup by name works. The shape worth a test is a one-path schema over
+several values.
+
 ## Honouring cancellation
 
 A long-running task must stop when the user cancels the workflow. Check the
