@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 - github: update actions in generated workflows
   - setup-uv v10.4.2
+- plugin: the implementation skill warns that a `default_value` is stored in the task at creation rather than evaluated per run, so a value that must follow the installation is resolved in `execute()` from an empty default
 - plugin: the implementation skill covers reading a file entity: `text_stream()` and `bytes_stream()` are UTF-8 by construction and fail in two different ways for a file that is not, `read_stream()` is the escape, and gzip handling lives in the helper it bypasses
 - plugin: the implementation skill says what a connected task receives - the schema its own port declares, carrying the producer's values in the producer's order, so the first value is the contract and a name lookup has to tolerate not matching
 - plugin: the implementation skill distinguishes the two context types a plugin is handed - `execute()` gets an `ExecutionContext` and reads the project id through `context.task.project_id()`, a `PluginAction` method gets a `PluginContext` and reads it as `context.project_id` - and the testing skill says to stub the one the method under test is given

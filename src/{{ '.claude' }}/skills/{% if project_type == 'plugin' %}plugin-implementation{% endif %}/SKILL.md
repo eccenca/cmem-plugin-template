@@ -466,6 +466,37 @@ permits the rename, but the name is part of the API the caller uses:
 how `tests/test_example.py` and the `plugin-testing` skill invoke a task, and it
 raises `TypeError` against a renamed argument.
 
+## A parameter default is stored, not evaluated
+
+`default_value` is not a fallback consulted at run time. It is the value written
+into the task when a user creates one, so anything computed while the module is
+imported is frozen into every task configured from that point on.
+
+That catches exactly the values that look most reasonable to default: the
+package version, the host the plugin runs on, a timestamp, anything read from
+`importlib.metadata`. A task created today keeps reporting what was true today,
+and goes on reporting it after the plugin is upgraded - which is the opposite of
+what such a value is usually for.
+
+Where a value has to reflect the running installation, default the parameter to
+empty and resolve it in `execute()`, letting the empty case mean "work it out
+now":
+
+```python
+PluginParameter(
+    name="user_agent",
+    label="User agent",
+    description="Sent with every request. Leave empty to identify this plugin and its version.",
+    default_value="",
+)
+...
+agent = self.user_agent or f"cmem-plugin-example/{version('cmem-plugin-example')}"
+```
+
+Nothing local shows the difference - the descriptor carries the value, the task
+runs, the tests pass. Only a task saved before an upgrade and read after one
+does.
+
 ## Parameters that carry secrets
 
 A password, token or API key is typed, never a plain string:
