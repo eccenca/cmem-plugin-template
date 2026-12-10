@@ -74,13 +74,23 @@ jobs:
         if: always()  # always run even if the previous step fails
         continue-on-error: true  # a fork pull request cannot be given `checks: write`
         with:
-          report_paths: '**/dist/junit-*.xml'
+          # Both directories, because which one holds a case's reports is
+          # exactly whether it passed: check:reports:case copies them to
+          # reports/ before check:build:case runs `task build`, whose `clean`
+          # deletes dist/ - so a case that passed is found under reports/, and
+          # one that failed never reached the copy and is still under dist/.
+          #
+          # One brace pattern, not two lines. report_paths is a multiline
+          # input and the action creates one check run per line, all named
+          # `check_name` - so a second line that matches nothing publishes an
+          # empty "No test results found!" check over the real one.
+          report_paths: '**/{reports,dist}/junit-*.xml'
 
       - name: Publish Test and Coverage Report of ONE test case as PR comment
         uses: xportation/junit-coverage-report@v1.0.3
         if: github.event_name == 'pull_request'
         continue-on-error: true  # a fork pull request cannot comment on itself
         with:
-          junit-path: plugin_dir/dist/junit-pytest.xml
-          coverage-path: plugin_dir/dist/coverage.xml
+          junit-path: plugin_dir/reports/junit-pytest.xml
+          coverage-path: plugin_dir/reports/coverage.xml
 
