@@ -472,9 +472,8 @@ cd plugin_dir && claude -p "Which files in this repository belong to the templat
 
 The answer has to come from `.claude/rules/`. Check the generic case too — it
 must contain `.claude/settings.json`, `.claude/rules/copier-template.md` and
-only the `copier-update` and `template-feedback` skills, plus `release` when
-`github_page` is answered,
-with no plugin material.
+only the `copier-update`, `release` and `template-feedback` skills, with no
+plugin material.
 
 ### `src/Taskfile.yaml` is deliberately not a copier template
 
