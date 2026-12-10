@@ -76,8 +76,34 @@ tasks:
         vars: {TEST_CASE: '{{.TEST_CASE}}'}
       - cd {{.TEST_CASE}}_dir && uv sync
       - cd {{.TEST_CASE}}_dir && task check
+      - task: check:reports:case
+        vars: {TEST_CASE: '{{.TEST_CASE}}'}
       - task: check:build:case
         vars: {TEST_CASE: '{{.TEST_CASE}}'}
+
+  check:reports:case:
+    desc: move a generated project's test reports out of reach of the next clean
+    summary: |
+      `check:build:case` runs `task build`, which depends on `clean` and so
+      removes dist/ - including the junit and coverage XML that `task check`
+      has just written there. The workflow reports only once, after the whole
+      task has run, so without this copy it finds nothing and publishes "No
+      test results found!" while the job stays green. That is how the report
+      went blind in 10.0.0, when check:build:case was added, and stayed blind
+      for seven releases.
+
+      reports/ lives inside the case directory, which `clean` does not touch,
+      `.gitignore` already covers through *_dir, and `task clean` removes with
+      everything else. Copying every file rather than globbing loosely is
+      deliberate: if a check stops writing its report, cp fails here instead of
+      the report quietly shrinking.
+    internal: true
+    cmds:
+      - cd {{.TEST_CASE}}_dir && mkdir -p reports
+      - >
+        cd {{.TEST_CASE}}_dir && cp
+        dist/junit-pytest.xml dist/junit-mypy.xml dist/junit-ruff.xml
+        dist/coverage.xml reports/
 
   check:build:case:
     desc: build a generated project and check the shape of its artifacts
