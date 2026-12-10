@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a release of this project - check the changelog, rename the Unreleased heading, commit, tag vX.Y.Z and push{% if pypi %}, which publishes the package to PyPI{% endif %}. Use when asked to release, tag, version or publish this project.
+description: Cut a release of this project - check the changelog, rename the Unreleased heading, commit, tag vX.Y.Z and push{% if pypi and github_page %}, which publishes the package to PyPI{% endif %}. Use when asked to release, tag, version or publish this project.
 ---
 
 # Releasing {{ package_name }}
@@ -10,18 +10,24 @@ from the git tag, so **the annotated tag is the release**. `pyproject.toml`
 declares `dynamic = ["version"]` and carries no version at all; adding one
 there would break the build rather than set the version.
 
-{% if pypi -%}
+{% if pypi and github_page -%}
 Pushing a tag triggers `.github/workflows/publish.yml`, which builds the
 package and publishes it to PyPI with the `PYPI_TOKEN` secret. It fires on
 *any* tag, so a tag is never a private bookmark: it either publishes a release
 or fails the pipeline. Publish it once and that version is gone - PyPI does not
 allow replacing it.
+{%- elif pypi -%}
+Pushing a tag publishes nothing by itself. `.gitlab-ci.yml` carries a `pypi`
+job that is `when: manual`, so the tag's pipeline runs the checks and the build
+and then waits for somebody to start the upload. Starting it is the
+irreversible step, not the tag: publish a version once and it is gone - PyPI
+does not allow replacing it.
 {%- else -%}
-Nothing is published automatically. This project has no publish workflow, so
-the tag and the changelog entry it points at *are* the release, and users
-install the package from the source they already use. If it should be published
-to PyPI, set `pypi` in `.copier-answers.yml` and run `copier update` - that
-generates the workflow - rather than publishing by hand from a laptop.
+Nothing is published automatically. This project has no publish step, so the
+tag and the changelog entry it points at *are* the release, and users install
+the package from the source they already use. If it should be published to
+PyPI, set `pypi` in `.copier-answers.yml` and run `copier update` - that
+generates the publish step - rather than publishing by hand from a laptop.
 {%- endif %}
 
 Accepts an optional version argument, e.g. `/release 1.4.0`. Without one,
@@ -46,6 +52,10 @@ Stop at the first failure and report it rather than fixing it silently.
 
    Anything a user would notice needs an entry. If something is missing, add it
    before releasing rather than after.
+
+   `fatal: No names found` means this is the first release, which is fine - list
+   the whole history instead. `fatal: No tags can describe ...` means something
+   else, and step 5 is where to fix it.
 
 ## 2. Derive the version
 
@@ -92,10 +102,46 @@ git tag -a -m "release 1.4.0" v1.4.0
 git push && git push --tags
 ```
 
-{% if pypi -%}
+Always pass `-a`. A lightweight `git tag v1.4.0` succeeds silently and is not a
+release: no message, no tagger, no signature, and nothing in `task check` or
+the pipeline ever looks at a tag to tell you.
+
+{% if pypi and github_page -%}
 Then watch the publish workflow at {{ github_page }}/actions and confirm the
 new version appeared on [PyPI](https://pypi.org/project/{{ package_name }}/).
-{%- else -%}
+{%- elif pypi -%}
+Then open the tag's pipeline, start the manual `pypi` job, and confirm the new
+version appeared on [PyPI](https://pypi.org/project/{{ package_name }}/).
+{%- elif github_page -%}
 Then confirm the tag is on {{ github_page }} and that the check workflow is
 green for it.
+{%- else -%}
+Then confirm the tag reached the remote and that its pipeline is green.
 {%- endif %}
+
+## 5. Leave the tag reachable
+
+Every later version is derived from the nearest tag **reachable from the commit
+being built**, so the branch work continues on has to be able to see this one.
+In git-flow it cannot by default: the tag sits on the production branch
+(`master`/`main`), while work continues on `develop`, which does not contain
+that merge commit.
+
+Check from the branch work continues on:
+
+```bash
+git switch develop && git describe --tags --abbrev=0
+```
+
+`fatal: No tags can describe ...` is the symptom, and it is a quiet one - the
+fallback base is used instead of the release, so a project that has cut three
+releases keeps building as `0.0.1.devN+hash` and nothing fails. Merging the
+production branch back is what fixes it, and it belongs to finishing the
+release rather than to a later tidy-up:
+
+```bash
+git switch develop && git merge --no-ff master && git push
+```
+
+A project that releases from the branch it works on has nothing to do here -
+confirm the describe above answers with the new tag and stop.

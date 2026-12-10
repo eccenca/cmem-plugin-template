@@ -31,6 +31,57 @@ be a real case rather than a theoretical one.
 question against the grain of `github_page`, and confirm each project gets
 exactly the pipeline files it can run.
 
+## Add a `cli` project type for Click based command line tools
+
+A generated `generic` project that builds a Click command line tool gets the
+build plan, the lint configuration and the pipeline, and nothing about being a
+CLI. Every convention has to be re-derived by reading an existing tool: which
+stream output goes to and what `--quiet` may suppress, flattening a library
+error to one line while leaving Click's own usage errors at exit code 2, an
+application context object carrying configuration and the output helpers,
+rendering a table consistently, the root group's shared options (`-q/--quiet`,
+`-d/--debug`, `-h/--help`, `--version`, `auto_envvar_prefix`), `--raw` and
+`--id-only` as the conventional machine readable outputs, and the `CliRunner`
+test shape. A command line tool is a project shape in the same way a plugin is,
+and the template already does exactly this for plugins with
+`plugin-implementation`, `plugin-testing` and `plugin-documentation`.
+
+Reported as #99, which is left open deliberately. What makes it a decision
+rather than a task is that `cmemc` is not generated from this template today:
+the proposal rests on the intention to move it here, which would make it the
+type's second consumer and its reference implementation. Without that, a whole
+new `project_type` rests on one project. That is a product call.
+
+Note that the symptom the report leads with has since been answered for every
+project type. `PLR0913`/`PLR0917` on a signature whose arity a framework fixes
+is a standing exception in `src/.claude/rules/copier-template.md` (#98), and it
+names a Click command with one argument per option explicitly. So a generic
+project is no longer without an answer there — what is still missing is the
+rest of the conventions.
+
+The shape, if it is taken: a third choice in `copier.yml`; `click`, `rich`,
+`click-help-colors` and `click-didyoumean` plus a script entry point in
+`src/pyproject.toml.jinja`; a skeleton small enough to delete from — a root
+group with the shared options, a context object with the output helpers,
+command and group classes carrying the help colours and the error flattening,
+one example command and one `CliRunner` test; and a `cli-implementation` skill
+holding the conventions. Two of them belong in the skill and not the skeleton,
+because they only apply to a CLI that talks to a remote service: a
+configuration file of named connections selected with `-c/--connection`, and a
+`--filter NAME VALUE` registry for listing commands. A CLI that reads local
+files would delete both, and a skeleton every project deletes is the thing to
+avoid.
+
+Open inside the proposal: whether the entry point, the context object and the
+output discipline are better shipped as skeleton code or described in the
+skill. Skeleton code is used without being read, a skill is read and copied
+inconsistently, and the plugin type ships both.
+
+**Verification:** render a `cli` test case alongside the existing six and
+confirm `task check` is green inside it, that the plugin and generic cases
+render byte for byte as before, and that the `cli` project carries no plugin
+material.
+
 ## Enforce the documentation conventions in generated plugin projects
 
 The conventions for user-facing plugin text - what belongs in the task

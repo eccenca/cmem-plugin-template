@@ -81,6 +81,16 @@ projects and runs *their* checks:
 2. `check:validate:cases` runs `uv sync && task check` inside each one, then
    `check:build:case`.
 
+**It renders the *committed* template, not the working tree.** Both generate
+tasks pass `--vcs-ref {{.TEMPLATE_REVISION}}`, which is `git rev-parse HEAD`, so
+copier reads `src/` out of git rather than off disk. An uncommitted edit to
+`src/` is therefore invisible: the cases render from the last commit and go
+green on the old content, which looks exactly like a change that had no effect.
+Staging does not help either — a staged `git mv` still renders the old path.
+Commit first, then check; and after an amend, re-render before believing the
+result. The same applies to the single-case `TEST_CASE=… task
+check:generate:case` used for the hand verification below.
+
 The `tests/*.yml` files are copier answer files. `plugin`,
 `plugin-github-pypi`, `generic-project` and `generic-github-pypi` cover
 `project_type` against `github_page`/`pypi` answered together; `plugin-github` and
@@ -472,9 +482,8 @@ cd plugin_dir && claude -p "Which files in this repository belong to the templat
 
 The answer has to come from `.claude/rules/`. Check the generic case too — it
 must contain `.claude/settings.json`, `.claude/rules/copier-template.md` and
-only the `copier-update` and `template-feedback` skills, plus `release` when
-`github_page` is answered,
-with no plugin material.
+only the `copier-update`, `release` and `template-feedback` skills, with no
+plugin material.
 
 ### `src/Taskfile.yaml` is deliberately not a copier template
 
@@ -660,6 +669,48 @@ the task, names both limits, and says a project needing to assert a report
 writes a small stub in its own `tests/`. If `cmem-plugin-base` ever grows
 credential-free contexts, that paragraph is what should change — not by adding
 fakes here.
+
+### No demonstration project or end-to-end scaffold is shipped
+
+A plugin is easier to review and demonstrate when a small Corporate Memory
+project exists that uses it — fixture files, the tasks configured, a workflow or
+two — and projects do build these by hand, in different shapes, and they rot
+because nothing runs them. Report #122 asked the template to ship the skeleton:
+canonical task definitions under `tests/fixtures/e2e/tasks/*.json`, a builder
+that creates the project and POSTs them, tasks to build it into the deployment
+named in `.env`, export it and run the tests against the plugin as installed,
+all behind its own `TESTING_*` variable.
+
+Declined, and for the reasons that declined #120 one layer down.
+
+The builder is the generic half — create a project, upload the fixture files,
+POST the task definitions, run a workflow, delete the project — and none of it
+is specific to any one plugin. That makes it library code, and
+`cmem-plugin-base` is where plugins that were never generated from this template
+would get it too. Shipped from here it is sixty copies tracking an interface
+none of them owns: a task definition is a DataIntegration payload whose shape
+the deployment version decides, and that shape has already rejected a body while
+its own error message described the rejected form as the allowed one.
+
+The skeleton half cannot carry meaning. The example task is a placeholder the
+template tells you to replace with the first real task in the same change, so a
+fixture project built around it demonstrates nothing — every project would
+delete it before writing its own, which is the test this file already applies to
+a skeleton that imposes something.
+
+And nothing here could exercise it. `task check` runs each generated project's
+Taskfile with no deployment, so an end-to-end scaffold ships unverified into
+every project — the same silent failure mode as the agent files — while the
+deployment a pipeline points at is shared, which is the report's own reason for
+the `TESTING_*` gate.
+
+What the template says instead is in the `plugin-testing` skill, whose closing
+section is about exactly this gap: install the package into a deployment, look
+at the task in the editor, and run tasks meant to connect connected before a
+release — stating plainly that none of it can be automated from here. The one
+part of the report that is a convention rather than a scaffold was taken into
+that skill: an exported `.project.zip` is a build artifact, not a committed
+fixture, because committed it is the one file in a review nobody can read.
 
 ### `poetry shell` has no successor and none is shipped
 

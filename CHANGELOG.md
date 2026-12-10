@@ -7,7 +7,21 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ## [Unreleased]
 
-TODO: add at least one Added, Changed, Deprecated, Removed, Fixed or Security section
+### Added
+
+- the `release` skill ships with every project, not only the ones that answer `github_page` (#141)
+  - it ends by making the tag reachable from the branch work continues on. A project that tags on `master` while developing on `develop` cannot see its own tags from there, so every build is versioned `0.0.1.devN+hash` no matter how many releases it has cut, and nothing fails loudly enough to notice
+  - it names the publish path of the host it was generated for - the tag-triggered github workflow, or the manual `pypi` job a tag does *not* start in the gitlab pipeline
+  - it says to pass `git tag -a`, because the lightweight tag an agent reaches for instead succeeds silently and is not a release
+
+### Changed
+
+- plugin: the testing skill says an exported `.project.zip` is a build artifact rather than a committed fixture - committed, it is the one file in a review nobody can read, and it drifts from the code beside it unnoticed (#122)
+
+### Fixed
+
+- github: the publish workflow builds the release with `task build` instead of a bare `uv build`, so `BEFORE_BUILD_TASKS` runs for the package that is actually published (#142)
+  - a project fetching a pinned external artifact in that hook was publishing without it, and PyPI does not allow replacing a release
 
 ## [10.3.0] 2026-12-10
 
