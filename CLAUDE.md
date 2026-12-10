@@ -81,6 +81,16 @@ projects and runs *their* checks:
 2. `check:validate:cases` runs `uv sync && task check` inside each one, then
    `check:build:case`.
 
+**It renders the *committed* template, not the working tree.** Both generate
+tasks pass `--vcs-ref {{.TEMPLATE_REVISION}}`, which is `git rev-parse HEAD`, so
+copier reads `src/` out of git rather than off disk. An uncommitted edit to
+`src/` is therefore invisible: the cases render from the last commit and go
+green on the old content, which looks exactly like a change that had no effect.
+Staging does not help either — a staged `git mv` still renders the old path.
+Commit first, then check; and after an amend, re-render before believing the
+result. The same applies to the single-case `TEST_CASE=… task
+check:generate:case` used for the hand verification below.
+
 The `tests/*.yml` files are copier answer files. `plugin`,
 `plugin-github-pypi`, `generic-project` and `generic-github-pypi` cover
 `project_type` against `github_page`/`pypi` answered together; `plugin-github` and
