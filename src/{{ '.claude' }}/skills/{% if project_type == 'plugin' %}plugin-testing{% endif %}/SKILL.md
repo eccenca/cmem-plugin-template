@@ -209,6 +209,14 @@ blast radius is every other suite and every person using it, not the handful of
 assets being undone. It is also slow: replacing such a snapshot with targeted
 deletion took one suite from about 127 seconds to 22.
 
+**An exported project is a build artifact, not a fixture.** A `.project.zip`
+committed to the repository is the one file in a review nobody can read: a
+changed selector or a flipped parameter arrives as *binary files differ*, and
+it drifts away from the code beside it with nothing to notice. Where a project
+needs an export - to demonstrate the plugin, or to load a fixture project into
+a deployment - keep the task definitions as readable files and build the export
+from them on demand, so what ships always matches what was reviewed.
+
 ## A green suite is not a working plugin
 
 `task check` verifies a package in isolation. It says nothing about whether

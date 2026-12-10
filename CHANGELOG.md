@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
   - it names the publish path of the host it was generated for - the tag-triggered github workflow, or the manual `pypi` job a tag does *not* start in the gitlab pipeline
   - it says to pass `git tag -a`, because the lightweight tag an agent reaches for instead succeeds silently and is not a release
 
+### Changed
+
+- plugin: the testing skill says an exported `.project.zip` is a build artifact rather than a committed fixture - committed, it is the one file in a review nobody can read, and it drifts from the code beside it unnoticed (#122)
+
 ### Fixed
 
 - github: the publish workflow builds the release with `task build` instead of a bare `uv build`, so `BEFORE_BUILD_TASKS` runs for the package that is actually published (#142)

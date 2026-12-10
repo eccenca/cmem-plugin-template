@@ -660,6 +660,48 @@ writes a small stub in its own `tests/`. If `cmem-plugin-base` ever grows
 credential-free contexts, that paragraph is what should change — not by adding
 fakes here.
 
+### No demonstration project or end-to-end scaffold is shipped
+
+A plugin is easier to review and demonstrate when a small Corporate Memory
+project exists that uses it — fixture files, the tasks configured, a workflow or
+two — and projects do build these by hand, in different shapes, and they rot
+because nothing runs them. Report #122 asked the template to ship the skeleton:
+canonical task definitions under `tests/fixtures/e2e/tasks/*.json`, a builder
+that creates the project and POSTs them, tasks to build it into the deployment
+named in `.env`, export it and run the tests against the plugin as installed,
+all behind its own `TESTING_*` variable.
+
+Declined, and for the reasons that declined #120 one layer down.
+
+The builder is the generic half — create a project, upload the fixture files,
+POST the task definitions, run a workflow, delete the project — and none of it
+is specific to any one plugin. That makes it library code, and
+`cmem-plugin-base` is where plugins that were never generated from this template
+would get it too. Shipped from here it is sixty copies tracking an interface
+none of them owns: a task definition is a DataIntegration payload whose shape
+the deployment version decides, and that shape has already rejected a body while
+its own error message described the rejected form as the allowed one.
+
+The skeleton half cannot carry meaning. The example task is a placeholder the
+template tells you to replace with the first real task in the same change, so a
+fixture project built around it demonstrates nothing — every project would
+delete it before writing its own, which is the test this file already applies to
+a skeleton that imposes something.
+
+And nothing here could exercise it. `task check` runs each generated project's
+Taskfile with no deployment, so an end-to-end scaffold ships unverified into
+every project — the same silent failure mode as the agent files — while the
+deployment a pipeline points at is shared, which is the report's own reason for
+the `TESTING_*` gate.
+
+What the template says instead is in the `plugin-testing` skill, whose closing
+section is about exactly this gap: install the package into a deployment, look
+at the task in the editor, and run tasks meant to connect connected before a
+release — stating plainly that none of it can be automated from here. The one
+part of the report that is a convention rather than a scaffold was taken into
+that skill: an exported `.project.zip` is a build artifact, not a committed
+fixture, because committed it is the one file in a review nobody can read.
+
 ### `poetry shell` has no successor and none is shipped
 
 uv removed the concept deliberately. The supported equivalents are `uv run`,
