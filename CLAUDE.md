@@ -631,6 +631,36 @@ cache paths there). Both live as `--skip-dirs` flags in `check:trivy`, because
 such a flag replaces `TRIVY_SKIP_DIRS` rather than adding to it: an exclusion
 moved into the environment silently stops working.
 
+### No fake execution context is shipped in `src/tests/`
+
+`cmem_plugin_base.testing` makes a task body hard to test without a deployment,
+and the reports about it are accurate. `TestUserContext.__init__` fetches a real
+OAuth token, and both `TestExecutionContext` and `TestPluginContext` construct
+one, so a task that only transforms the entities handed to it is still skipped
+wherever there are no credentials. `ReportContext.update()` has an empty body,
+so `ExecutionReport` warnings and counts cannot be asserted at all, and
+`TestWorkflowContext` overrides nothing, so cancellation cannot be driven.
+Report #120 asked the template to ship a `FakeExecutionContext` and a
+`FakeReportContext` in the generated `tests/`, noting that two projects had
+already written them by hand.
+
+Declined, because all three defects are in `cmem-plugin-base` — a library
+eccenca owns and every plugin already depends on — and each is a few lines to
+fix there. Shipping a hand-written shadow of the library's own test helpers puts
+a copy into every generated project, where it has to track an interface the
+project does not own: the day `ExecutionContext` gains a field, the library's
+helper gets it and sixty template copies do not, and the ones a project has
+edited come back as `copier update` conflicts. Two projects writing the same
+class by hand is evidence of real demand, and the place to meet it is the
+library, where plugins that were never generated from this template benefit too.
+
+What the template can do without owning the problem, it now does: the
+`plugin-testing` skill says `@needs_cmem` is forced by the helper rather than by
+the task, names both limits, and says a project needing to assert a report
+writes a small stub in its own `tests/`. If `cmem-plugin-base` ever grows
+credential-free contexts, that paragraph is what should change — not by adding
+fakes here.
+
 ### `poetry shell` has no successor and none is shipped
 
 uv removed the concept deliberately. The supported equivalents are `uv run`,

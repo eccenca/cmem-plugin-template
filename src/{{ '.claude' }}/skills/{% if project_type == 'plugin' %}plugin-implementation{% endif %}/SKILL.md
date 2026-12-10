@@ -46,6 +46,38 @@ use `setup_cmempy_user_access()`. Plenty of existing plugins still call it -
 that is legacy, not a pattern to copy. `cmem-plugin-base` continues to depend
 on `cmem-cmempy` transitively, which does not make it available for new code.
 
+## Not every method receives an `ExecutionContext`
+
+`execute()` is handed an `ExecutionContext`; a `PluginAction` method is handed a
+`PluginContext`. These are different classes, and the project id sits in a
+different place in each - behind a call on one, as a plain attribute on the
+other:
+
+```python
+def execute(self, inputs: Sequence[Entities], context: ExecutionContext) -> Entities | None:
+    project = context.task.project_id()   # ExecutionContext: through .task, a call
+
+def check(self, context: PluginContext) -> str:
+    project = context.project_id          # PluginContext: an attribute
+```
+
+`PluginContext` has no `task` at all, so reading the project id the `execute()`
+way inside an action fails with
+
+```text
+'PluginContext' object has no attribute 'task'
+```
+
+which names neither the action nor the context it should have used. What makes
+it expensive is a helper both paths call - "copy a project file into a temp
+dir", "look up a resource" - which assumes whichever shape it was written for
+and breaks the first time it is reused. Give such a helper the project id as an
+argument rather than the context.
+
+Nothing local catches this. `task check` stays green, discovery succeeds and the
+descriptors list the action correctly; the failure arrives when somebody presses
+the button on a deployment.
+
 ## The plugin identifier
 
 Set `plugin_id` explicitly on every `@Plugin`:
@@ -134,6 +166,25 @@ and an opaque tile reads as a coloured block among them.
 
 `cmem-plugin-parameters` and `cmem-plugin-pyshacl` are the icons to copy the
 shape of.
+
+## Categories
+
+`categories` decides which group of the mapping editor offers an operator, and
+it does so **only for rule operators**. `Categories` says as much itself:
+
+> At the moment, in the UI, categories are only utilized for rule operators,
+> such as transform plugins.
+
+Declare `categories` on a `TransformPlugin`, picking the group its neighbours
+are already in: an operator shipped without one lands in the catch-all group
+rather than beside the operators doing comparable work, which makes it harder to
+find and is permanent as far as its users are concerned. A `WorkflowPlugin`
+gains nothing from one today - it shows as `Uncategorized` whatever it declares
+- so do not add decoration that changes nothing.
+
+Like the icon, this is metadata nothing local checks. Discovery succeeds, the
+descriptors are fine, the suite is green; it is visible only after installing
+into a workspace and looking at the palette.
 
 ## Declaring ports
 
@@ -233,6 +284,63 @@ assume that a partly connected task keeps each remaining port at its declared
 index; drive the loop from `len(inputs)` or accept only what you can identify
 from the entities themselves.
 
+### What the entities look like on arrival
+
+The port declaration also settles the schema a consumer sees, and that schema is
+its **own**. Wiring two Python tasks together does not hand the downstream task
+the producer's schema: it receives the schema its own input port declares,
+carrying the producer's values in the order the producer built them. A task
+declaring a one-path input port therefore sees one path and as many values as
+the producer emitted, and nothing in the entity can be matched by name.
+
+So the **first value is the contract**. A producer whose schema is richer than
+its consumers - a page with its address and its status, a record with its
+provenance - has to put the path a consumer will ask for first, or everything
+downstream reads the wrong value. Order a producing schema accordingly, and say
+in its `documentation` which path comes first. On the consuming side, look the
+path up by name in the incoming schema *and* fall back to the first value when
+the names do not match the values.
+
+This fails silently. The consumer parses whatever it was handed and reports an
+ordinary, truthful-sounding failure about its own configuration - a selector
+that matched nothing, an empty field, a document that would not parse - and
+nothing points at the handover. Nor can it be reproduced by composing the two
+tasks directly in Python, where the consumer does receive the producer's schema
+and lookup by name works. The shape worth a test is a one-path schema over
+several values.
+
+## Reading a file entity
+
+`cmem_plugin_base.dataintegration.typed_entities.file` decides a file's encoding
+for you, and it knows exactly one. `_prepare_stream_for_processing`
+decompresses gzip when the magic bytes are there, reads a 1024 byte sample, and
+wraps the whole stream in `io.TextIOWrapper(encoding="utf-8")` if that sample
+decodes. `text_stream()` yields that wrapper; `bytes_stream()` re-encodes it
+back to UTF-8 bytes.
+
+A file that is not UTF-8 therefore fails in one of two ways, decided by where
+its first non-ASCII byte happens to sit:
+
+- **inside the first 1024 bytes** - the sample does not decode, the content is
+  treated as binary, and `text_stream()` raises `UnicodeDecodeError`
+- **after them** - the sample decodes, the rest is decoded wrongly and in
+  silence, and `bytes_stream()` hands a parser UTF-8 bytes that still carry the
+  document's own, contradictory, charset declaration
+
+Legacy encodings are not exotic in the material these tasks read: exports from
+older systems, intranet pages, CSV from a desktop tool.
+
+Where the encoding is the document's to declare, read with `read_stream()`,
+which yields the bytes as they are, and let the parser work it out. Note what
+that bypasses, though: gzip decompression lives in the helper you just stepped
+around, so a task reading raw bytes has to recognise the gzip magic bytes
+(`\x1f\x8b`) itself. Skipping that works until the first compressed input
+arrives.
+
+Test with at least one fixture that is not UTF-8. Fixtures are usually all UTF-8
+because they were written in an editor that defaults to it, which is precisely
+why this survives a green suite.
+
 ## Honouring cancellation
 
 A long-running task must stop when the user cancels the workflow. Check the
@@ -276,6 +384,34 @@ context.report.update(
 - Update **inside** the loop, not only once at the end. A report emitted after
   the work is finished shows a user nothing while the task is running, which is
   exactly when they are looking.
+
+## Tolerating unusable input
+
+A task whose documentation says it skips unusable input rather than aborting has
+made a promise to its users, and the house shape for keeping it is a
+`try`/`except ValueError` that reports a warning and carries on. The promise
+quietly does not hold, because parsing, decoding and network libraries raise
+well outside that set:
+
+- `bytes.decode()` raises `LookupError` for a charset name no codec implements,
+  and `errors="replace"` does not save it - the codec itself was never found.
+  Documents declaring such a charset are real, not hypothetical.
+- XPath and comparable APIs raise `TypeError` when handed the wrong kind of
+  thing, a string where an element was expected. That is a user's configuration
+  mistake, not a programming error, so it has to be tolerated like one.
+- `UnicodeEncodeError` surfaces from IDNA encoding of a host whose label is too
+  long. It *is* a `ValueError` subclass, so whether it is caught depends on
+  which handler the call happens to sit inside - caught in one place and not in
+  another, for no reason visible at either.
+
+Each one turns a single bad record, page or document into a failed run, after
+the documentation told the user it would be a warning. They are hard to find by
+reading, because the handler looks careful and the code around it is correct.
+
+Check what the libraries a task calls actually raise instead of assuming
+`ValueError`, and write a test for each failure mode the documentation claims to
+tolerate. Every one of those claims is a sentence that is otherwise free to be
+false.
 
 ## The constructor decides the form, not the decorator list
 
@@ -376,6 +512,37 @@ permits the rename, but the name is part of the API the caller uses:
 `execute(inputs=(), context=TestExecutionContext())` is a keyword call, which is
 how `tests/test_example.py` and the `plugin-testing` skill invoke a task, and it
 raises `TypeError` against a renamed argument.
+
+## A parameter default is stored, not evaluated
+
+`default_value` is not a fallback consulted at run time. It is the value written
+into the task when a user creates one, so anything computed while the module is
+imported is frozen into every task configured from that point on.
+
+That catches exactly the values that look most reasonable to default: the
+package version, the host the plugin runs on, a timestamp, anything read from
+`importlib.metadata`. A task created today keeps reporting what was true today,
+and goes on reporting it after the plugin is upgraded - which is the opposite of
+what such a value is usually for.
+
+Where a value has to reflect the running installation, default the parameter to
+empty and resolve it in `execute()`, letting the empty case mean "work it out
+now":
+
+```python
+PluginParameter(
+    name="user_agent",
+    label="User agent",
+    description="Sent with every request. Leave empty to identify this plugin and its version.",
+    default_value="",
+)
+...
+agent = self.user_agent or f"cmem-plugin-example/{version('cmem-plugin-example')}"
+```
+
+Nothing local shows the difference - the descriptor carries the value, the task
+runs, the tests pass. Only a task saved before an upgrade and read after one
+does.
 
 ## Parameters that carry secrets
 

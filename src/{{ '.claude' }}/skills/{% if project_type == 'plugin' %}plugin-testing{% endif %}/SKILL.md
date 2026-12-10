@@ -32,6 +32,26 @@ which fetches a real OAuth token on construction. Any test that constructs one
 is an integration test and must carry `@needs_cmem`, even when the plugin
 itself never calls out. The same is true of `TestPluginContext`.
 
+Pick the one the method under test is actually given: `execute()` takes an
+`ExecutionContext`, a `PluginAction` method takes a `PluginContext`. An action
+exercised with an execution-shaped stub passes a test that proves nothing,
+because the stub carries a `task` the real call never has.
+
+`@needs_cmem` is for a task that genuinely reaches a deployment - not for every
+test that calls `execute()`. Here the marker is forced by the helper rather than
+by the task: `TestUserContext.__init__` fetches an OAuth token, and both test
+contexts construct one. A task that merely transforms the entities handed to it
+is therefore skipped on a machine with no credentials, and its body goes
+untested while the suite still reports success.
+
+Two further limits are worth knowing before writing a test against the shipped
+helpers. `ReportContext.update()` discards what it is given, so `ExecutionReport`
+warnings and counts cannot be asserted; `TestWorkflowContext` adds no `status()`
+of its own, so cancellation cannot be driven. Where a project needs either, the
+answer is a small stub in its own `tests/`, no larger than the assertions
+require - the template ships none, for the reasons in its *Deliberate decisions*
+section.
+
 A test that needs anything *else* - a third party API, a scratch instance to
 run integration tests against - declares its own environment variables, named
 `TESTING_<SERVICE>_<THING>`, and gates on them the same way:
@@ -80,6 +100,78 @@ of strings. No context, no credentials, so cover the awkward cases here: empty
 input, several inputs at once, and the boundaries the implementation actually
 computes.
 
+## Testing a task that speaks HTTP
+
+A task making HTTP requests has behaviour only a server can produce: redirects
+and what they do to a credential, status codes, content types, a charset in a
+header disagreeing with the document, `robots.txt`, a body past a configured
+bound.
+
+Both obvious approaches are poor. Mocking the HTTP client tests the mock, and
+cannot show what happens to a header across a redirect at all. Pointing the
+tests at a real site makes the suite depend on somebody else's uptime and
+content.
+
+Serve a fixture site from the test process instead. It stays offline, it is
+deterministic, and failure cases that are hard to find in the wild are two lines
+to produce:
+
+```python
+import http.server
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # noqa: N802
+        """Serve the few shapes the tests need."""
+        if self.path == "/moved":
+            self.send_response(302)
+            self.send_header("Location", "/plain")
+            self.end_headers()
+            return
+        body, status, ctype = {
+            "/plain": (b"hello", 200, "text/plain; charset=utf-8"),
+            "/latin1": ("caf\xe9".encode("latin-1"), 200, "text/html; charset=iso-8859-1"),
+        }.get(self.path, (b"nope", 404, "text/plain"))
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args: object) -> None:
+        """Keep pytest output clean."""
+
+
+@contextmanager
+def fixture_site() -> Iterator[str]:
+    """Serve the fixture site on a free port and yield its base URL."""
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+```
+
+- **Bind port 0** and read `server.server_port` back. A hard-coded port turns
+  into a flake the first time two suites run at once or a runner already has
+  something listening.
+- `shutdown()` *and* `server_close()`, in a `finally`. Leaving the socket open
+  leaks it into the rest of the session.
+- The `# noqa: N802` is the settled framework-name case the lint rules describe,
+  like `PLR0913` on a plugin constructor: `do_GET` is the name
+  `BaseHTTPRequestHandler` dispatches to, so it is not the author's to change.
+
+A test against a real third-party service - if one is wanted at all - belongs
+behind its own `TESTING_*` variable, and tests the integration rather than the
+behaviour.
+
 ## Test assets in a deployment
 
 A test that needs a project, dataset or graph creates it in a fixture, yields,
@@ -116,6 +208,28 @@ written - but integration tests commonly point at one shared instance, so the
 blast radius is every other suite and every person using it, not the handful of
 assets being undone. It is also slow: replacing such a snapshot with targeted
 deletion took one suite from about 127 seconds to 22.
+
+## A green suite is not a working plugin
+
+`task check` verifies a package in isolation. It says nothing about whether
+DataIntegration can load it, whether its parameters render, whether its ports
+negotiate, or whether two of its tasks work once wired together - and a whole
+class of defect lives exactly there:
+
+- metadata no local check reads: a missing icon, or a transform operator with no
+  category, which files it in the catch-all group of the mapping editor instead
+  of beside its neighbours
+- a `default_value` computed while the module is imported, frozen into every
+  task created from it and visible only after an upgrade
+- the handover between two tasks, where a consumer receives its own declared
+  schema carrying the producer's values - a workflow that produces nothing while
+  every unit test passes and the same two tasks composed directly in Python give
+  the right answer
+
+Before a release, install the package into a deployment and look at the task in
+the editor. Where a package ships tasks meant to connect, run them connected at
+least once. Neither can be automated from here and neither takes long, which is
+the whole argument for doing them.
 
 ## Finishing
 
