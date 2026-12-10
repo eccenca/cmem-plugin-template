@@ -7,7 +7,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ## [Unreleased]
 
-TODO: add at least one Added, Changed, Deprecated, Removed, Fixed or Security section
+### Fixed
+
+- github: the publish workflow builds the release with `task build` instead of a bare `uv build`, so `BEFORE_BUILD_TASKS` runs for the package that is actually published (#142)
+  - a project fetching a pinned external artifact in that hook was publishing without it, and PyPI does not allow replacing a release
 
 ## [10.3.0] 2026-12-10
 

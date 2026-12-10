@@ -28,7 +28,11 @@ jobs:
           python-version: '3.13'
 
       - name: Build Package
-        run: uv build
+        # `task build`, not `uv build`: the task runs BEFORE_BUILD_TASKS first,
+        # so a project that fetches an external artifact gets it into the
+        # package it publishes. `uv publish` ignores the dist/requirements.txt
+        # the task also writes.
+        run: task build
 
       - name: Publish Package
         env:
